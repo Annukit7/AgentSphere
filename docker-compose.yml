@@ -1,0 +1,47 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: agentsphere
+      POSTGRES_PASSWORD: agentsphere_dev
+      POSTGRES_DB: agentsphere
+    ports: ["55435:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agentsphere -d agentsphere"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  redis:
+    image: redis:7-alpine
+    ports: ["56385:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  api:
+    build: ./apps/api
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://agentsphere:agentsphere_dev@postgres:5432/agentsphere?schema=public
+      REDIS_URL: redis://redis:6379
+      AI_SERVICE_URL: http://ai:8205
+    ports: ["4205:4205"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+  web:
+    build: ./apps/web
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:4205/api
+    ports: ["3205:3000"]
+    depends_on: [api]
+  ai:
+    build: ./services/ai
+    environment:
+      AI_SERVICE_PORT: 8205
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    ports: ["8205:8205"]
+volumes:
+  pgdata:

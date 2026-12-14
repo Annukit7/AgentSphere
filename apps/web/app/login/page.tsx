@@ -1,0 +1,11 @@
+'use client';
+import Link from 'next/link';
+import { FormEvent, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Bot, LockKeyhole, Mail } from 'lucide-react';
+const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4205/api';
+export default function LoginPage(){
+ const router=useRouter(); const [email,setEmail]=useState(''); const [password,setPassword]=useState(''); const [error,setError]=useState(''); const [busy,setBusy]=useState(false);
+ async function submit(e:FormEvent){e.preventDefault();setBusy(true);setError('');try{const r=await fetch(`${API}/auth/login`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});const j=await r.json();if(!r.ok)throw new Error(j.error?.message||'Sign in failed');localStorage.setItem('agentsphere_token',j.data.token);localStorage.setItem('agentsphere_user',JSON.stringify(j.data.user));router.push('/');}catch(x:any){setError(x.message||'Unable to sign in.');}finally{setBusy(false)}}
+ return <main className="auth-shell"><section className="auth-card"><div className="auth-brand"><span className="brand-mark"><Bot size={22}/></span><span>Agent<span style={{color:'#8276f6'}}>Sphere</span></span></div><div className="auth-heading"><div className="auth-eyebrow">WELCOME BACK</div><h1>Sign in to your workspace</h1><p>Manage your AI agents, workflows, and knowledge in one place.</p></div><form onSubmit={submit} className="auth-form"><label>Email address</label><div className="auth-input"><Mail size={17}/><input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@company.com" required autoComplete="email"/></div><label>Password</label><div className="auth-input"><LockKeyhole size={17}/><input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password" required autoComplete="current-password"/></div>{error&&<div className="auth-error">{error}</div>}<button className="auth-submit" disabled={busy}>{busy?'Signing in…':'Sign in'}</button></form><p className="auth-foot">New to AgentSphere? <Link href="/signup">Create an account</Link></p><p className="auth-legal">By continuing, you agree to use AgentSphere responsibly and protect your workspace data.</p></section></main>
+}

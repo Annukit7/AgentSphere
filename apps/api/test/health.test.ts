@@ -1,0 +1,2 @@
+import {describe,it,expect} from 'vitest';import request from 'supertest';import app from '../src/server';
+describe('health endpoint',()=>{it('returns service health',async()=>{const response=await request(app).get('/api/health');expect(response.status).toBe(200);expect(response.body.status).toBe('ok');});it('rejects protected routes without a token',async()=>{const response=await request(app).get('/api/agents');expect(response.status).toBe(401);});});

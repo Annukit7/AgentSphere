@@ -1,0 +1,1 @@
+import './globals.css';export const metadata={title:'AgentSphere | AI Agent Workspace',description:'Multi-tenant AI agent and workflow automation platform'};export default function RootLayout({children}:{children:React.ReactNode}){return <html lang="en"><body>{children}</body></html>}

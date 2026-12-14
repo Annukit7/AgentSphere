@@ -1,0 +1,165 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  BUILDER
+  OPERATOR
+  AUDITOR
+  PLATFORM_ADMIN
+}
+
+enum RunStatus {
+  QUEUED
+  RUNNING
+  WAITING_APPROVAL
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+model Tenant {
+  id           String     @id @default(uuid())
+  name         String
+  slug         String     @unique
+  plan         String     @default("STARTER")
+  monthlyLimit Int        @default(100000)
+  createdAt    DateTime   @default(now())
+  users        User[]
+  agents       Agent[]
+  documents    Document[]
+  runs         Execution[]
+  auditLogs    AuditLog[]
+}
+
+model User {
+  id           String   @id @default(uuid())
+  tenantId     String
+  email        String
+  passwordHash String
+  name         String
+  role         Role     @default(OPERATOR)
+  createdAt    DateTime @default(now())
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  @@unique([email])
+  @@index([tenantId, role])
+}
+
+model Agent {
+  id           String         @id @default(uuid())
+  tenantId     String
+  name         String
+  description  String         @default("")
+  systemPrompt String         @default("")
+  model        String         @default("mock-provider")
+  enabled      Boolean        @default(true)
+  maxSteps     Int            @default(8)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  tenant       Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  prompts      PromptVersion[]
+  runs         Execution[]
+  @@index([tenantId, createdAt])
+}
+
+model PromptVersion {
+  id        String   @id @default(uuid())
+  agentId   String
+  version   Int
+  content   String
+  createdAt DateTime @default(now())
+  agent     Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  @@unique([agentId, version])
+}
+
+model Tool {
+  id          String   @id @default(uuid())
+  tenantId    String
+  name        String
+  description String
+  endpoint    String
+  allowed     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  @@unique([tenantId, name])
+}
+
+model Document {
+  id        String   @id @default(uuid())
+  tenantId  String
+  filename  String
+  status    String   @default("PENDING")
+  checksum  String?
+  createdAt DateTime @default(now())
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  chunks    Chunk[]
+  @@index([tenantId, status])
+}
+
+model Chunk {
+  id         String   @id @default(uuid())
+  documentId String
+  tenantId   String
+  content    String
+  metadata   Json?
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  @@index([tenantId, documentId])
+}
+
+model Execution {
+  id             String     @id @default(uuid())
+  tenantId       String
+  agentId        String
+  status         RunStatus  @default(QUEUED)
+  input          Json
+  output         Json?
+  steps          Int        @default(0)
+  tokens         Int        @default(0)
+  cost           Decimal    @default(0)
+  error          String?
+  idempotencyKey String?
+  createdAt      DateTime   @default(now())
+  finishedAt     DateTime?
+  tenant         Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  agent          Agent      @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  approvals      Approval[]
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, createdAt])
+}
+
+model Approval {
+  id             String    @id @default(uuid())
+  executionId    String
+  status         String    @default("PENDING")
+  requestedAction String
+  createdAt      DateTime  @default(now())
+  decidedAt      DateTime?
+  execution      Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+}
+
+model UsageEvent {
+  id        String   @id @default(uuid())
+  tenantId  String
+  kind      String
+  tokens    Int      @default(0)
+  amount    Decimal  @default(0)
+  createdAt DateTime @default(now())
+  @@index([tenantId, createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  tenantId  String
+  actorId   String?
+  action    String
+  resource  String?
+  details   Json?
+  createdAt DateTime @default(now())
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  @@index([tenantId, createdAt])
+}

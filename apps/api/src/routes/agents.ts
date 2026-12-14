@@ -1,0 +1,10 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { prisma } from '../db';
+import { AuthRequest, requireRole } from '../middleware/auth';
+const router=Router();
+const schema=z.object({name:z.string().min(2).max(80),description:z.string().max(500).optional(),systemPrompt:z.string().max(12000).optional(),model:z.string().max(80).optional(),maxSteps:z.number().int().min(1).max(20).optional()});
+router.get('/',async(req:AuthRequest,res)=>{const items=await prisma.agent.findMany({where:{tenantId:req.user!.tenantId},orderBy:{createdAt:'desc'}});res.json({data:items});});
+router.post('/',requireRole('OWNER','BUILDER','PLATFORM_ADMIN'),async(req:AuthRequest,res)=>{const parsed=schema.safeParse(req.body);if(!parsed.success)return res.status(400).json({error:{code:'VALIDATION_ERROR',message:'Invalid agent fields',details:parsed.error.flatten()}});const agent=await prisma.agent.create({data:{...parsed.data,tenantId:req.user!.tenantId}});await prisma.promptVersion.create({data:{agentId:agent.id,version:1,content:agent.systemPrompt}});res.status(201).json({data:agent});});
+router.patch('/:id',requireRole('OWNER','BUILDER','PLATFORM_ADMIN'),async(req:AuthRequest,res)=>{const parsed=schema.partial().safeParse(req.body);if(!parsed.success)return res.status(400).json({error:{code:'VALIDATION_ERROR',message:'Invalid agent fields'}});const existing=await prisma.agent.findFirst({where:{id:req.params.id,tenantId:req.user!.tenantId}});if(!existing)return res.status(404).json({error:{code:'NOT_FOUND',message:'Agent not found'}});const agent=await prisma.agent.update({where:{id:existing.id},data:parsed.data});if(parsed.data.systemPrompt!==undefined)await prisma.promptVersion.create({data:{agentId:agent.id,version:await prisma.promptVersion.count({where:{agentId:agent.id}})+1,content:agent.systemPrompt}});res.json({data:agent});});
+export default router;
